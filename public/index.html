@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>World Domination — Estratégia Global em Tempo Real</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+  <!-- MODAL OPCIONAL DE AUTENTICAÇÃO INTERNA (Estilo Agenda: 100% dentro do software) -->
+  <div id="auth-screen" class="auth-overlay hidden">
+    <div class="auth-card" style="position: relative;">
+      <button id="btn-close-auth" type="button" class="icon-close" style="position:absolute; top:14px; right:14px;" title="Continuar sem conta">✕</button>
+      <div class="auth-brand">
+        <div class="brand-badge">🌍</div>
+        <h1>WORLD DOMINATION</h1>
+        <p>Estratégia geopolítica em tempo real • Partidas de 1 hora</p>
+      </div>
+
+      <div class="auth-tabs">
+        <button id="tab-login" class="auth-tab active" type="button">Entrar</button>
+        <button id="tab-register" class="auth-tab" type="button">Criar Conta</button>
+      </div>
+
+      <form id="auth-form" class="auth-form">
+        <div class="form-group">
+          <label for="auth-username">Nome do Ditador</label>
+          <input id="auth-username" type="text" placeholder="Ex: Comandante Silva" required minlength="2" />
+        </div>
+
+        <div id="register-title-group" class="form-group hidden">
+          <label for="auth-title">Título do Regime (opcional)</label>
+          <input id="auth-title" type="text" placeholder="Ex: Marechal Supremo" />
+        </div>
+
+        <div class="form-group">
+          <label for="auth-password">Senha</label>
+          <input id="auth-password" type="password" placeholder="Mínimo 6 caracteres" required minlength="6" />
+        </div>
+
+        <div id="auth-error" class="auth-error hidden"></div>
+
+        <button id="auth-submit" type="submit" class="btn-primary full-width">
+          Assumir Comando
+        </button>
+      </form>
+      <p class="auth-note">Conta criada localmente dentro do World Domination. Nenhum serviço externo.</p>
+    </div>
+  </div>
+
+  <!-- TELA PRINCIPAL DO JOGO -->
+  <div id="game-screen" class="game-shell">
+    <!-- BARRA SUPERIOR -->
+    <header class="top-bar">
+      <div class="top-left">
+        <span class="logo-icon">🌍</span>
+        <div>
+          <div class="logo-title">WORLD DOMINATION</div>
+          <div id="player-badge" class="player-badge">Ditador</div>
+        </div>
+      </div>
+
+      <div class="top-center">
+        <div class="timer-box">
+          <select id="room-selector" class="room-select" title="Escolher Sala (1 a 10)"></select>
+          <span id="match-timer" class="timer-value">60:00</span>
+        </div>
+        <div class="empire-stats">
+          <div class="stat-pill"><span>Países:</span> <strong id="stat-countries">0</strong></div>
+          <div class="stat-pill"><span>Domínio Global:</span> <strong id="stat-global-pct">0,00% / 76,91%</strong></div>
+          <div class="stat-pill"><span>Território:</span> <strong id="stat-km2">0 km²</strong></div>
+          <div class="stat-pill highlight"><span>Pontuação:</span> <strong id="stat-score">0</strong></div>
+        </div>
+      </div>
+
+      <div class="top-right-controls">
+        <button id="btn-open-auth" class="btn-secondary" title="Criar conta ou entrar">🔑 Entrar / Criar Conta</button>
+        <button id="btn-logout" class="btn-ghost hidden" title="Sair da conta">Sair</button>
+        <!-- BOTÃO DE CHAT NO CANTO SUPERIOR DIREITO (estilo Agenda) -->
+        <button id="btn-toggle-chat" class="chat-toggle-btn" title="Chat Diplomático">
+          💬 Chat
+          <span id="chat-unread-badge" class="unread-badge hidden">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- CHAT NO CANTO SUPERIOR DIREITO -->
+    <aside id="chat-drawer" class="chat-drawer hidden">
+      <div class="chat-header">
+        <div>
+          <strong>💬 Chat Global & Diplomacia</strong>
+          <div class="chat-sub">Comunique-se com outros ditadores</div>
+        </div>
+        <button id="btn-close-chat" class="icon-close">✕</button>
+      </div>
+      <div class="chat-target-bar">
+        <label for="chat-target">Canal:</label>
+        <select id="chat-target">
+          <option value="">🌐 Chat Global (Todos)</option>
+        </select>
+      </div>
+      <div id="chat-messages" class="chat-messages"></div>
+      <form id="chat-form" class="chat-form">
+        <input id="chat-input" type="text" placeholder="Digite sua mensagem..." maxlength="400" autocomplete="off" />
+        <button type="submit" class="btn-send">Enviar</button>
+      </form>
+    </aside>
+
+    <!-- ÁREA PRINCIPAL: MAPA + PAINÉIS -->
+    <main class="main-area">
+      <!-- MAPA MUNDIAL INTERATIVO -->
+      <div id="map-container" class="map-container">
+        <svg id="world-map" class="world-svg"></svg>
+        <div id="map-tooltip" class="map-tooltip hidden"></div>
+
+        <div class="map-zoom-controls">
+          <button id="zoom-in" type="button" title="Aproximar">+</button>
+          <button id="zoom-out" type="button" title="Afastar">−</button>
+          <button id="zoom-reset" type="button" title="Centralizar">⌖</button>
+          <button id="toggle-grid" type="button" title="Grade de 1 km²">▦</button>
+        </div>
+
+        <!-- BANNER INICIAL SE NÃO TIVER PAÍS -->
+        <div id="claim-banner" class="claim-banner hidden">
+          🏴 Clique em qualquer país neutro no mapa para iniciar seu regime como Ditador!
+        </div>
+
+        <!-- LEGENDA DE BIOMAS -->
+        <div id="biome-legend" class="biome-legend"></div>
+
+        <!-- RANKING & EVENTOS FLUTUANTES (CANTO INFERIOR ESQUERDO) -->
+        <div class="bottom-left-stack">
+          <div class="mini-panel">
+            <div class="mini-panel-title">🏆 Ranking (km² + Terras Aráveis)</div>
+            <div id="leaderboard-list" class="leaderboard-list"></div>
+          </div>
+          <div class="mini-panel events-panel">
+            <div class="mini-panel-title">📡 Boletim de Guerra</div>
+            <div id="events-list" class="events-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAINEL DE COMANDO DO PAÍS (ESQUERDA) -->
+      <aside id="command-panel" class="command-panel">
+        <div id="no-country-selected" class="empty-state">
+          <h3>Selecione um País</h3>
+          <p>Clique em qualquer país no mapa do planeta para ver seus dados, reivindicar sua nação inicial ou lançar uma invasão.</p>
+        </div>
+
+        <div id="country-details" class="country-details hidden">
+          <div class="country-header">
+            <div>
+              <h2 id="c-name">País</h2>
+              <div id="c-owner" class="c-owner">Dono</div>
+              <div id="c-biome-badge" class="biome-badge"></div>
+              <div id="c-occupying-badge" class="annex-badge hidden" style="background:rgba(59,130,246,0.2); border-color:#3b82f6; color:#bfdbfe;"></div>
+              <div id="c-annex-badge" class="annex-badge hidden"></div>
+            </div>
+            <button id="btn-claim-country" class="btn-primary hidden">Reivindicar País</button>
+          </div>
+
+          <!-- RECURSOS PRINCIPAIS -->
+          <div class="resources-grid">
+            <div class="res-card">
+              <span class="res-label">💰 Moeda ($)</span>
+              <strong id="c-money" class="res-val">0</strong>
+            </div>
+            <div class="res-card">
+              <span class="res-label">🌾 Comida</span>
+              <strong id="c-food" class="res-val">0</strong>
+              <small id="c-food-bal" class="res-sub">0/s (Pop + Forças)</small>
+              <small id="c-famine-warn" class="famine-warn hidden">⚠️ FOME! Pop. caindo</small>
+            </div>
+            <div class="res-card">
+              <span class="res-label">👥 População</span>
+              <strong id="c-pop" class="res-val">0</strong>
+            </div>
+            <div class="res-card">
+              <span class="res-label">🛡️ Defesa Total</span>
+              <strong id="c-defense-bonus" class="res-val">+0%</strong>
+              <small id="c-def-structures" class="res-sub">0 Bases • 0 Fortif.</small>
+            </div>
+            <div class="res-card">
+              <span class="res-label">🗺️ Área & Arável</span>
+              <strong id="c-area" class="res-val">0 km²</strong>
+              <small id="c-arable" class="res-sub">0 km² aráveis</small>
+            </div>
+            <div class="res-card">
+              <span class="res-label">🪖 Exército</span>
+              <strong id="c-soldiers" class="res-val">0</strong>
+              <small id="c-controlled-km2" class="res-sub">0 quadrados (1 km²)</small>
+            </div>
+          </div>
+
+          <!-- VISÃO DA FROTA NAVAL E AÉREA -->
+          <div class="section-box">
+            <div class="section-title">⚓ Frota Naval & ✈️ Força Aérea</div>
+            <div id="c-fleet-overview" class="fleet-overview-grid"></div>
+          </div>
+
+          <!-- DOMINAÇÃO EM QUADRADOS (10.000 NO MUNDO • 1.000 HOMENS = 1 QUADRADO) -->
+          <div class="section-box">
+            <div class="section-title">▦ Dominação em Quadrados (1.000 homens = 1 quad.)</div>
+            <div id="c-km2-grid" class="km2-grid"></div>
+            <small id="c-km2-legend" class="hint-text" style="margin-bottom:0; display:block; margin-top:6px;"></small>
+          </div>
+
+          <!-- CIDADES REAIS DO PAÍS -->
+          <div class="section-box">
+            <div class="section-title">🏙️ Cidades Reais</div>
+            <div id="c-cities-list" class="cities-list"></div>
+          </div>
+
+          <!-- ABAS DE COMANDO (SE FOR DONO DO PAÍS) -->
+          <div id="owner-controls" class="hidden">
+            <div class="cmd-tabs">
+              <button class="cmd-tab active" data-tab="eco">Economia</button>
+              <button class="cmd-tab" data-tab="mil">Exército</button>
+              <button class="cmd-tab" data-tab="war">Mover</button>
+              <button class="cmd-tab" data-tab="dip">Diplomacia</button>
+              <button class="cmd-tab" data-tab="mkt">Mercado</button>
+            </div>
+
+            <!-- ABA ECONOMIA & AGRICULTURA -->
+            <div id="tab-eco" class="cmd-pane active">
+              <div class="section-box">
+                <div class="section-title">📊 Investimentos (0 a 10 — use vírgula)</div>
+                <div class="invest-row">
+                  <label>Economia (0,0 - 10,0)</label>
+                  <div class="invest-inputs">
+                    <input id="input-eco-range" type="range" min="0" max="10" step="0.1" value="5" />
+                    <input id="input-eco-text" type="text" value="5,0" class="num-input" />
+                  </div>
+                </div>
+                <div class="invest-row">
+                  <label>Agricultura (+2% pop / 5min por ponto)</label>
+                  <div class="invest-inputs">
+                    <input id="input-agr-range" type="range" min="0" max="10" step="0.1" value="5" />
+                    <input id="input-agr-text" type="text" value="5,0" class="num-input" />
+                  </div>
+                </div>
+                <button id="btn-save-invest" class="btn-secondary full-width">Aplicar Investimentos</button>
+              </div>
+
+              <div class="section-box">
+                <div class="section-title">🏭 Fábricas (<span id="c-factories">1</span>)</div>
+                <p class="hint-text">Cada fábrica acelera em +1% a economia em 1 min. Custo: 0,10 da produção da população (<span id="c-factory-cost">0</span> $).</p>
+                <div class="btn-row">
+                  <button class="btn-action" data-factory="1">+1 Fábrica</button>
+                  <button class="btn-action" data-factory="5">+5 Fábricas</button>
+                </div>
+              </div>
+
+              <div class="section-box">
+                <div class="section-title">🌾 Fazendas (<span id="c-farms">1</span>)</div>
+                <p class="hint-text">Cada fazenda adiciona +0,89% à produção atual de comida. Custo ajustado pelo bioma: <span id="c-farm-cost">0</span> $.</p>
+                <div class="btn-row">
+                  <button class="btn-action" data-farm="1">+1 Fazenda</button>
+                  <button class="btn-action" data-farm="5">+5 Fazendas</button>
+                </div>
+              </div>
+
+              <div class="section-box">
+                <div class="section-title">📋 Construções Ativas & Consumo</div>
+                <div id="c-eco-breakdown" class="cities-list"></div>
+              </div>
+            </div>
+
+            <!-- ABA EXÉRCITO, MARINHA & FORÇA AÉREA -->
+            <div id="tab-mil" class="cmd-pane">
+              <div class="section-box">
+                <div class="section-title">🛡️ Bases de Defesa & Fortificações</div>
+                <p class="hint-text">Base (+35% def. • +20 exércitos/s): <span id="c-base-cost">0</span> $<br/>Fortif. (+10% def. • +30 exércitos/s): <span id="c-fort-cost">0</span> $.</p>
+                <div class="btn-row" style="margin-bottom:8px;">
+                  <button id="btn-build-base" class="btn-action" type="button">+1 Base (+35%)</button>
+                  <button id="btn-build-fort" class="btn-action" type="button">+1 Fortif. (+10%)</button>
+                </div>
+                <div class="btn-row">
+                  <button id="btn-toggle-patrol" class="btn-secondary" style="flex:1;" type="button">🚓 Patrulhar (+15% def.)</button>
+                  <button id="btn-build-intel" class="btn-secondary" style="flex:1;" type="button">🕵️ Centro Intel. (0,005%)</button>
+                </div>
+              </div>
+
+              <div class="section-box">
+                <div class="section-title">🪖 Treinar Soldados (1s / tropa de 100 homens)</div>
+                <p class="hint-text">1.000 homens controlam 1 quadrado. Custo: <span id="c-soldier-cost">0</span> $/homem.</p>
+                <div id="c-train-queue" class="queue-badge hidden"></div>
+                <div class="btn-row" style="margin-bottom:6px;">
+                  <button class="btn-action" data-soldiers="1000">+1.000 (10s)</button>
+                  <button class="btn-action" data-soldiers="5000">+5.000</button>
+                  <button class="btn-action" data-soldiers="20000">+20.000</button>
+                </div>
+                <button id="btn-pause-training" class="btn-secondary full-width" type="button">⏸️ Pausar Treinamento de Soldados</button>
+              </div>
+
+              <div class="section-box">
+                <div class="section-title">⚓ Marinha & ✈️ Força Aérea (5s+ por força)</div>
+                <p class="hint-text">Custo: 0,5% prod. pop. (<span id="c-equip-cost">0</span> $).</p>
+                <div id="c-prod-queue" class="queue-badge hidden"></div>
+                <div id="equipment-build-list" class="equip-list"></div>
+              </div>
+            </div>
+
+            <!-- ABA MOVER TROPAS / CONQUISTA -->
+            <div id="tab-war" class="cmd-pane">
+              <div class="section-box">
+                <div class="section-title">⚔️ Enviar Tropas / Invadir País</div>
+                <div class="form-group">
+                  <label for="war-target">País de Destino</label>
+                  <select id="war-target"></select>
+                </div>
+                <div class="form-group">
+                  <label for="war-city">Atacar pela Cidade (opcional: -20% pop. da cidade)</label>
+                  <select id="war-city">
+                    <option value="">Fronteira Geral (sem ataque urbano)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="war-soldiers">Soldados a enviar (1.000 homens = 1 quadrado)</label>
+                  <input id="war-soldiers" type="number" min="100" step="100" value="1000" />
+                </div>
+                <div class="form-group">
+                  <button id="btn-pick-square" type="button" class="btn-secondary full-width">📍 Posicionar Tropas em Quadrado no Mapa</button>
+                  <small id="war-pos-label" class="hint-text" style="margin-top:4px; margin-bottom:0;">Posição: Centro do país destino</small>
+                </div>
+                <div id="war-equip-inputs" class="war-equip-grid"></div>
+                <button id="btn-launch-attack" class="btn-danger full-width">🚀 Despachar Forças</button>
+              </div>
+            </div>
+
+            <!-- ABA DIPLOMACIA & GUERRAS -->
+            <div id="tab-dip" class="cmd-pane">
+              <div class="section-box">
+                <div class="section-title">🤝 Negociar Acordo ou Aliança</div>
+                <div class="form-group">
+                  <label for="dip-target-player">Ditador Online</label>
+                  <select id="dip-target-player"></select>
+                </div>
+                <div class="form-group">
+                  <label for="dip-type">Tipo de Tratado</label>
+                  <select id="dip-type">
+                    <option value="economic">💰 Acordo Econômico (+2,39% economia)</option>
+                    <option value="defense">🛡️ Defesa Mútua</option>
+                    <option value="nonAggression">🕊️ Pacto de Não Agressão</option>
+                    <option value="passage">🛂 Direito de Passagem</option>
+                    <option value="alliance">⭐ Aliança (Ativa os 3 + Passagem)</option>
+                  </select>
+                </div>
+                <button id="btn-propose-treaty" type="button" class="btn-primary full-width">Enviar Proposta</button>
+              </div>
+
+              <div class="section-box">
+                <div class="section-title">🛂 Passagem por País Vizinho (IA)</div>
+                <p class="hint-text">Para acessar países sem mar, peça direito de passagem a um país ao redor:</p>
+                <div class="form-group">
+                  <select id="dip-passage-country"></select>
+                </div>
+                <button id="btn-ask-passage" type="button" class="btn-secondary full-width">Pedir Direito de Passagem</button>
+              </div>
+
+              <div class="section-box">
+                <div class="section-title">📩 Propostas Recebidas & Acordos Ativos</div>
+                <div id="dip-requests-list" class="cities-list" style="margin-bottom:8px;"></div>
+                <div id="dip-treaties-list" class="cities-list"></div>
+              </div>
+
+              <div class="section-box">
+                <div class="section-title">⚔️ Guerras Ativas (Mín. 5% destruição p/ paz)</div>
+                <div id="dip-wars-list" class="cities-list"></div>
+              </div>
+            </div>
+
+            <!-- ABA MERCADO GLOBAL -->
+            <div id="tab-mkt" class="cmd-pane">
+              <div class="section-box">
+                <div class="section-title">🛒 Ofertas Disponíveis no Mercado</div>
+                <p class="hint-text">Clique em um item abaixo para selecionar e depois aperte Comprar:</p>
+                <div id="mkt-listings" class="cities-list" style="margin-bottom:10px;"></div>
+                <div id="mkt-selected-box" class="section-box" style="margin-bottom:0; background:var(--surface);">
+                  <div id="mkt-selected-label" style="font-size:12px; font-weight:700; margin-bottom:6px;">Nenhum item selecionado</div>
+                  <div class="form-group" style="margin-bottom:8px;">
+                    <label for="mkt-buy-qty">Quantidade a comprar</label>
+                    <input id="mkt-buy-qty" type="number" min="1" value="1" />
+                  </div>
+                  <div id="mkt-buy-total" class="hint-text" style="margin-bottom:8px;">Total: 0 $</div>
+                  <button id="btn-market-buy-selected" type="button" class="btn-primary full-width" disabled>🛒 Comprar</button>
+                </div>
+              </div>
+
+              <div class="section-box">
+                <div class="section-title">📢 Colocar à Venda no Mercado</div>
+                <div class="form-group">
+                  <label for="mkt-item">Item (Comida ou Equipamento Militar)</label>
+                  <select id="mkt-item"></select>
+                </div>
+                <div class="form-group">
+                  <label for="mkt-qty">Quantidade</label>
+                  <input id="mkt-qty" type="number" min="1" value="1" />
+                </div>
+                <div class="form-group">
+                  <label for="mkt-price">Preço unitário em $ (baseado na vida real)</label>
+                  <input id="mkt-price" type="number" min="1" value="1000" />
+                </div>
+                <button id="btn-market-sell" type="button" class="btn-primary full-width">🏷️ Anunciar no Mercado</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- AÇÃO RÁPIDA SE FOR PAÍS INIMIGO OU NEUTRO -->
+          <div id="foreign-controls" class="hidden">
+            <div class="section-box">
+              <div class="section-title">🎯 Alvo Estrangeiro</div>
+              <p class="hint-text">Para conquistar este país, selecione uma das suas nações e envie soldados (1.000 homens = 1 quadrado).</p>
+              <div class="equip-summary" id="foreign-forces-summary"></div>
+              <div class="btn-row" style="margin-bottom:8px;">
+                <button id="btn-spy-country" class="btn-secondary" style="flex:1;" type="button">🕵️ Espionar (0,005% eco.)</button>
+              </div>
+              <div id="spy-report-box" class="hidden" style="background:var(--surface); border:1px solid #f59e0b; border-radius:8px; padding:8px; margin-bottom:8px; font-size:11px;"></div>
+              <button id="btn-prepare-invasion" class="btn-danger full-width">⚔️ Preparar Invasão contra este País</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- TELEFONEZINHO NO CANTO INFERIOR DIREITO (CHAMADA DE VOZ ATÉ 5 PESSOAS) -->
+    <div class="phone-widget-wrapper">
+      <!-- TOP-UP DA CARTINHA DIPLOMÁTICA ACIMA DO TELEFONE -->
+      <div id="letter-topup-area" class="letter-topup-area"></div>
+
+      <div id="phone-panel" class="phone-panel hidden">
+        <div class="phone-header">
+          <span>📞 Telefone Diplomático (máx. 5)</span>
+          <button id="btn-close-phone" class="icon-close">✕</button>
+        </div>
+
+        <div id="phone-idle-view">
+          <p class="hint-text">Selecione até 4 ditadores para ligar (máx. 5 pessoas na chamada):</p>
+          <div id="phone-player-list" class="phone-player-list"></div>
+          <button id="btn-start-call" class="btn-primary full-width">📞 Iniciar Chamada</button>
+        </div>
+
+        <div id="phone-active-view" class="hidden">
+          <div class="call-status-badge">🔴 Chamada em andamento</div>
+          <div id="call-participants-list" class="call-participants"></div>
+          <div class="call-controls">
+            <button id="btn-toggle-mute" class="btn-secondary">🎙️ Mutar</button>
+            <button id="btn-hangup" class="btn-danger">📵 Desligar</button>
+          </div>
+        </div>
+
+        <div id="phone-incoming-view" class="hidden">
+          <div class="incoming-ring">📲 Chamada recebida de <strong id="incoming-caller-name">Ditador</strong></div>
+          <div class="btn-row">
+            <button id="btn-accept-call" class="btn-primary">✅ Atender</button>
+            <button id="btn-reject-call" class="btn-danger">❌ Recusar</button>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-toggle-phone" class="phone-fab" title="Telefone (ligar para até 5 jogadores)">
+        📞
+        <span id="phone-badge" class="phone-badge hidden">!</span>
+      </button>
+    </div>
+
+    <!-- MODAL DE FIM DE PARTIDA (1 HORA) -->
+    <div id="match-end-modal" class="auth-overlay hidden">
+      <div class="auth-card">
+        <h2>🏆 Fim da Partida (1 Hora)</h2>
+        <p id="winner-text" class="winner-text"></p>
+        <div id="final-leaderboard" class="final-leaderboard"></div>
+        <button id="btn-restart-match" class="btn-primary full-width">🔄 Iniciar Nova Partida (60:00)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Áudios remotos para WebRTC -->
+  <div id="remote-audios" class="hidden"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
