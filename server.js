@@ -75,6 +75,122 @@ app.get("/api/rooms", (req, res) => {
   res.json({ rooms: getRoomsSummary() });
 });
 
+// ── Rotas do Painel Admin (estilo 11hr) ──
+const adminTokens = new Set();
+const ADMIN_PASS = process.env.ADMIN_PASSWORD || "admin123";
+
+function requireAdmin(req, res, next) {
+  const token = req.headers["x-admin-token"];
+  if (!token || !adminTokens.has(token)) {
+    return res.status(401).json({ error: "Acesso administrativo não autorizado." });
+  }
+  next();
+}
+
+app.get("/admin", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "admin.html"));
+});
+
+app.post("/api/admin/login", (req, res) => {
+  const { password } = req.body || {};
+  if (String(password || "") !== ADMIN_PASS) {
+    return res.status(401).json({ error: "Senha de administrador incorreta." });
+  }
+  const token = `adm-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  adminTokens.add(token);
+  res.json({ ok: true, token });
+});
+
+app.get("/api/admin/overview", requireAdmin, (req, res) => {
+  const roomId = req.query.roomId || "sala-1";
+  const engine = rooms.get(roomId) || rooms.get("sala-1");
+  const roomSummary = getRoomsSummary().map((r) => {
+    const eng = rooms.get(r.id);
+    const top = eng.getLeaderboard()[0] || null;
+    return { ...r, leader: top };
+  });
+
+  const countries = Array.from(engine.countries.values()).map((c) => ({
+    id: c.id,
+    name: c.name,
+    ownerName: c.ownerName,
+    ownerId: c.ownerId,
+    money: Math.round(c.money),
+    food: Math.round(c.food),
+    population: c.population,
+    soldiers: c.soldiers,
+    factories: c.factories,
+    farms: c.farms,
+    defenseBases: c.defenseBases,
+    fortifications: c.fortifications,
+  }));
+
+  res.json({
+    rooms: roomSummary,
+    currentRoom: {
+      id: engine.roomId,
+      name: engine.roomName,
+      status: engine.matchStatus,
+      remainingSeconds: engine.matchRemainingSeconds,
+    },
+    countries,
+    players: Array.from(engine.players.values()),
+    marketListings: engine.marketListings,
+    chatMessages: engine.chatMessages.slice(-40),
+  });
+});
+
+app.post("/api/admin/room/restart", requireAdmin, (req, res) => {
+  const { roomId } = req.body || {};
+  const engine = rooms.get(roomId);
+  if (!engine) return res.status(404).json({ error: "Sala não encontrada." });
+  engine.initMatch();
+  engine.emitStateToRoom();
+  io.emit("rooms:list", getRoomsSummary());
+  res.json({ ok: true });
+});
+
+app.post("/api/admin/room/broadcast", requireAdmin, (req, res) => {
+  const { roomId, message } = req.body || {};
+  const engine = rooms.get(roomId);
+  if (!engine || !message) return res.status(400).json({ error: "Sala ou mensagem inválida." });
+  engine.emitRoom("game:event", {
+    type: "admin",
+    message: `📢 [ADMIN]: ${String(message).trim()}`,
+    timestamp: Date.now(),
+  });
+  res.json({ ok: true });
+});
+
+app.post("/api/admin/country/update", requireAdmin, (req, res) => {
+  const { roomId, countryId, money, food, population, soldiers, factories, farms, defenseBases, fortifications } = req.body || {};
+  const engine = rooms.get(roomId);
+  if (!engine) return res.status(404).json({ error: "Sala não encontrada." });
+  const c = engine.countries.get(countryId);
+  if (!c) return res.status(404).json({ error: "País não encontrado." });
+
+  if (money !== undefined) c.money = Math.max(0, Number(money) || 0);
+  if (food !== undefined) c.food = Math.max(0, Number(food) || 0);
+  if (population !== undefined) c.population = Math.max(1000, Number(population) || 1000);
+  if (soldiers !== undefined) c.soldiers = Math.max(0, Number(soldiers) || 0);
+  if (factories !== undefined) c.factories = Math.max(0, Number(factories) || 0);
+  if (farms !== undefined) c.farms = Math.max(0, Number(farms) || 0);
+  if (defenseBases !== undefined) c.defenseBases = Math.max(0, Number(defenseBases) || 0);
+  if (fortifications !== undefined) c.fortifications = Math.max(0, Number(fortifications) || 0);
+
+  engine.emitStateToRoom();
+  res.json({ ok: true });
+});
+
+app.post("/api/admin/market/delete", requireAdmin, (req, res) => {
+  const { roomId, listingId } = req.body || {};
+  const engine = rooms.get(roomId);
+  if (!engine) return res.status(404).json({ error: "Sala não encontrada." });
+  engine.marketListings = engine.marketListings.filter((l) => l.id !== listingId);
+  engine.emitStateToRoom();
+  res.json({ ok: true });
+});
+
 // ── Mapeamento de Sockets e Chamadas de Voz (até 5 pessoas) ──
 const userSockets = new Map(); // userId -> Set<socket.id>
 const activeCalls = new Map(); // callId -> { id, hostId, participants: Set<userId> }

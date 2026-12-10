@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>World Domination — Painel Admin</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --mast:#14213D;--accent:#FFC20E;--surface:#fff;--bg:#F0F2F7;
+  --ink:#14213D;--muted:#5B6579;--line:#D9DEE8;--link:#1F3FBF;
+  --green:#1A6B3A;--red:#C0392B;
+  --head:"Segoe UI","Trebuchet MS",system-ui,sans-serif;
+}
+body{font-family:var(--head);background:var(--bg);color:var(--ink);min-height:100vh}
+
+/* LOGIN / SETUP (Estilo 11hr) */
+#setup{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px}
+.setup-box{background:var(--surface);border-radius:16px;padding:40px;max-width:460px;width:100%;box-shadow:0 4px 32px rgba(0,0,0,.12)}
+.setup-logo{display:flex;align-items:center;gap:12px;margin-bottom:24px}
+.setup-mark{background:var(--accent);color:var(--mast);font-weight:800;font-size:30px;padding:8px 12px;border-radius:8px;line-height:1}
+.setup-title{font-size:21px;font-weight:800}
+.setup-title span{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-top:2px}
+.steps{background:var(--bg);border-radius:10px;padding:12px 16px;margin-bottom:18px;font-size:13px;color:var(--muted);line-height:1.6}
+.steps b{color:var(--ink)}
+.inp{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:8px;font-size:15px;font-family:inherit;margin-bottom:12px}
+.inp:focus{outline:2px solid var(--accent);border-color:var(--accent)}
+.btn-pri{width:100%;padding:12px;background:var(--mast);color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer}
+.btn-pri:hover{opacity:.9}
+
+/* PAINEL */
+#painel{display:none;flex-direction:column;min-height:100vh}
+header{background:var(--mast);color:#fff;padding:0 24px;display:flex;align-items:center;gap:12px;height:60px;flex-shrink:0}
+.h-logo{background:var(--accent);color:var(--mast);font-weight:800;font-size:18px;padding:5px 9px;border-radius:5px;line-height:1}
+.h-title{font-weight:700;font-size:17px;flex:1}
+.h-status{font-size:13px;opacity:.8;margin-right:4px}
+.btn-pub{background:var(--accent);color:var(--mast);border:none;border-radius:8px;padding:8px 18px;font-weight:700;font-size:14px;cursor:pointer}
+.btn-out{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;margin-left:6px}
+
+.tab-bar{background:var(--surface);border-bottom:2px solid var(--line);display:flex;padding:0 24px;flex-shrink:0;overflow-x:auto}
+.tb{padding:14px 20px;border:none;background:transparent;font-size:15px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
+.tb.on{color:var(--mast);border-bottom-color:var(--mast)}
+
+.content{flex:1;padding:24px;overflow:auto}
+.sec-header{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.sec-header h2{font-size:20px;flex:1}
+.btn-add{background:var(--mast);color:#fff;border:none;border-radius:8px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer}
+.btn-add:hover{opacity:.88}
+.btn-warn{background:var(--red);color:#fff;border:none;border-radius:6px;padding:6px 12px;font-weight:700;font-size:12px;cursor:pointer}
+.btn-ok{background:var(--green);color:#fff;border:none;border-radius:6px;padding:6px 12px;font-weight:700;font-size:12px;cursor:pointer}
+
+.tbl-wrap{overflow-x:auto;border-radius:10px;border:1px solid var(--line);background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:900px}
+thead th{background:var(--bg);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:10px 10px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
+tbody tr:not(:last-child){border-bottom:1px solid var(--line)}
+tbody tr:hover{background:#FAFBFD}
+td{padding:8px 10px;vertical-align:middle;font-size:13.5px}
+td input{width:100%;border:1px solid var(--line);background:#fff;font-family:inherit;font-size:13px;color:var(--ink);padding:5px 7px;border-radius:6px}
+td input:focus{outline:none;border-color:var(--accent);background:#FFFDF0}
+
+.badge{display:inline-block;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700}
+.badge-wait{background:#FEF3C7;color:#92400E}
+.badge-run{background:#DCFCE7;color:#166534}
+.badge-end{background:#FEE2E2;color:#991B1B}
+
+.broadcast-bar{display:flex;gap:10px;margin-bottom:18px;background:var(--surface);padding:14px;border-radius:10px;border:1px solid var(--line)}
+.broadcast-bar input{flex:1;margin-bottom:0}
+
+.toast{position:fixed;bottom:20px;right:20px;background:var(--mast);color:#fff;padding:12px 18px;border-radius:10px;font-size:14px;font-weight:600;box-shadow:0 8px 25px rgba(0,0,0,.25);display:none;z-index:999}
+.toast.show{display:block}
+</style>
+</head>
+<body>
+
+<!-- TELA DE LOGIN ADMIN -->
+<div id="setup">
+  <div class="setup-box">
+    <div class="setup-logo">
+      <div class="setup-mark">WD</div>
+      <div class="setup-title">
+        World Domination — Painel Admin
+        <span>Controle global de salas, países, jogadores e mercado</span>
+      </div>
+    </div>
+    <div class="steps">
+      Digite a senha de administrador para gerenciar as <b>10 salas</b>, editar recursos dos países, enviar avisos globais e moderar o mercado.<br>
+      *(Senha padrão: <b>admin123</b> ou variável <code>ADMIN_PASSWORD</code>)*
+    </div>
+    <form id="login-form">
+      <input id="adm-pass" class="inp" type="password" placeholder="Senha de Administrador" required />
+      <button type="submit" class="btn-pri">Entrar no Painel Admin</button>
+    </form>
+  </div>
+</div>
+
+<!-- PAINEL PRINCIPAL -->
+<div id="painel">
+  <header>
+    <div class="h-logo">WD</div>
+    <div class="h-title">World Domination — Painel Administrativo</div>
+    <span class="h-status" id="h-status">Conectado</span>
+    <select id="room-pick" class="inp" style="width:auto; margin:0; padding:6px 10px; font-size:13px;">
+      <option value="sala-1">Sala 1</option>
+      <option value="sala-2">Sala 2</option>
+      <option value="sala-3">Sala 3</option>
+      <option value="sala-4">Sala 4</option>
+      <option value="sala-5">Sala 5</option>
+      <option value="sala-6">Sala 6</option>
+      <option value="sala-7">Sala 7</option>
+      <option value="sala-8">Sala 8</option>
+      <option value="sala-9">Sala 9</option>
+      <option value="sala-10">Sala 10</option>
+    </select>
+    <button class="btn-pub" onclick="loadOverview()">🔄 Atualizar</button>
+    <button class="btn-out" onclick="window.open('/', '_blank')">🌍 Abrir Jogo</button>
+    <button class="btn-out" onclick="logoutAdmin()">Sair</button>
+  </header>
+
+  <div class="tab-bar">
+    <button class="tb on" data-t="salas" onclick="switchTab('salas', this)">🏛️ Salas (1 a 10)</button>
+    <button class="tb" data-t="paises" onclick="switchTab('paises', this)">🗺️ Países & Economia</button>
+    <button class="tb" data-t="jogadores" onclick="switchTab('jogadores', this)">👑 Jogadores & IA</button>
+    <button class="tb" data-t="mercado" onclick="switchTab('mercado', this)">🛒 Mercado & Chat</button>
+  </div>
+
+  <div class="content">
+    <div class="broadcast-bar">
+      <input id="broadcast-msg" class="inp" type="text" placeholder="Enviar aviso oficial do Administrador para a sala selecionada..." />
+      <button class="btn-add" onclick="sendBroadcast()">📢 Enviar Aviso na Sala</button>
+    </div>
+
+    <!-- ABA SALAS -->
+    <div id="tab-salas">
+      <div class="sec-header">
+        <h2>Gerenciamento das 10 Salas</h2>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Sala</th>
+              <th>Status</th>
+              <th>Tempo Restante</th>
+              <th>Jogadores Humanos</th>
+              <th>Líder Atual</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-salas"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ABA PAÍSES -->
+    <div id="tab-paises" style="display:none">
+      <div class="sec-header">
+        <h2>Países da Sala Selecionada</h2>
+        <input id="filter-country" class="inp" style="width:260px; margin:0;" placeholder="Buscar país ou dono..." oninput="renderCountriesTable()" />
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>País</th>
+              <th>Regime / Dono</th>
+              <th>Moeda ($)</th>
+              <th>Comida</th>
+              <th>População</th>
+              <th>Soldados</th>
+              <th>Fábricas</th>
+              <th>Fazendas</th>
+              <th>Bases</th>
+              <th>Fortif.</th>
+              <th>Salvar</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-paises"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ABA JOGADORES -->
+    <div id="tab-jogadores" style="display:none">
+      <div class="sec-header">
+        <h2>Ditadores na Sala (Humanos e IA)</h2>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Título do Ditador</th>
+              <th>Usuário</th>
+              <th>Tipo</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-jogadores"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ABA MERCADO & CHAT -->
+    <div id="tab-mercado" style="display:none">
+      <div class="sec-header">
+        <h2>Ofertas no Mercado & Últimas Mensagens</h2>
+      </div>
+      <div class="tbl-wrap" style="margin-bottom:20px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Qtd</th>
+              <th>Vendedor</th>
+              <th>Total ($)</th>
+              <th>Ação</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-mercado"></tbody>
+        </table>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Remetente</th>
+              <th>Mensagem</th>
+              <th>Canal</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-chat"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+let adminToken = localStorage.getItem("wd_admin_token") || "";
+let overviewData = null;
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 3000);
+}
+
+document.getElementById("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const password = document.getElementById("adm-pass").value;
+  const res = await fetch("/api/admin/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    alert(data.error || "Senha incorreta");
+    return;
+  }
+  adminToken = data.token;
+  localStorage.setItem("wd_admin_token", adminToken);
+  openPanel();
+});
+
+function logoutAdmin() {
+  localStorage.removeItem("wd_admin_token");
+  location.reload();
+}
+
+function openPanel() {
+  document.getElementById("setup").style.display = "none";
+  document.getElementById("painel").style.display = "flex";
+  loadOverview();
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll(".tb").forEach((b) => b.classList.remove("on"));
+  btn.classList.add("on");
+  ["salas", "paises", "jogadores", "mercado"].forEach((t) => {
+    document.getElementById("tab-" + t).style.display = t === name ? "block" : "none";
+  });
+}
+
+document.getElementById("room-pick").addEventListener("change", loadOverview);
+
+async function loadOverview() {
+  const roomId = document.getElementById("room-pick").value;
+  const res = await fetch(`/api/admin/overview?roomId=${encodeURIComponent(roomId)}`, {
+    headers: { "x-admin-token": adminToken },
+  });
+  if (res.status === 401) {
+    localStorage.removeItem("wd_admin_token");
+    document.getElementById("setup").style.display = "flex";
+    document.getElementById("painel").style.display = "none";
+    return;
+  }
+  overviewData = await res.json();
+  renderRoomsTable();
+  renderCountriesTable();
+  renderPlayersTable();
+  renderMarketAndChat();
+}
+
+function renderRoomsTable() {
+  const tb = document.getElementById("tbody-salas");
+  tb.innerHTML = (overviewData.rooms || []).map((r) => {
+    const m = Math.floor(r.remainingSeconds / 60);
+    const s = r.remainingSeconds % 60;
+    const badgeCls = r.status === "waiting" ? "badge-wait" : r.status === "running" ? "badge-run" : "badge-end";
+    const statusTxt = r.status === "waiting" ? "Aguardando" : r.status === "running" ? "Em Jogo" : "Finalizada";
+    const leaderTxt = r.leader ? `${r.leader.dictatorName} (${r.leader.globalPct}%)` : "—";
+    return `
+      <tr>
+        <td><b>${r.name}</b></td>
+        <td><span class="badge ${badgeCls}">${statusTxt}</span></td>
+        <td>${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}</td>
+        <td>${r.playersCount}</td>
+        <td>${leaderTxt}</td>
+        <td>
+          <button class="btn-warn" onclick="restartRoom('${r.id}')">🔄 Reiniciar Sala</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function renderCountriesTable() {
+  const q = (document.getElementById("filter-country").value || "").toLowerCase();
+  const list = (overviewData.countries || [])
+    .filter((c) => !q || c.name.toLowerCase().includes(q) || c.ownerName.toLowerCase().includes(q))
+    .slice(0, 60);
+
+  document.getElementById("tbody-paises").innerHTML = list.map((c) => `
+    <tr>
+      <td><b>${c.name}</b></td>
+      <td>${c.ownerName}</td>
+      <td><input id="c-money-${c.id}" type="number" value="${c.money}" /></td>
+      <td><input id="c-food-${c.id}" type="number" value="${c.food}" /></td>
+      <td><input id="c-pop-${c.id}" type="number" value="${c.population}" /></td>
+      <td><input id="c-sol-${c.id}" type="number" value="${c.soldiers}" /></td>
+      <td><input id="c-fac-${c.id}" type="number" value="${c.factories}" /></td>
+      <td><input id="c-farm-${c.id}" type="number" value="${c.farms}" /></td>
+      <td><input id="c-base-${c.id}" type="number" value="${c.defenseBases}" /></td>
+      <td><input id="c-fort-${c.id}" type="number" value="${c.fortifications}" /></td>
+      <td><button class="btn-ok" onclick="saveCountry('${c.id}')">Salvar</button></td>
+    </tr>
+  `).join("");
+}
+
+function renderPlayersTable() {
+  document.getElementById("tbody-jogadores").innerHTML = (overviewData.players || []).map((p) => `
+    <tr>
+      <td><b>${p.dictatorTitle}</b></td>
+      <td>${p.username}</td>
+      <td>${p.isAI ? "🤖 IA" : "👤 Humano"}</td>
+      <td>${p.online ? "🟢 Online" : "⚪ Offline"}</td>
+    </tr>
+  `).join("") || `<tr><td colspan="4">Nenhum jogador na sala.</td></tr>`;
+}
+
+function renderMarketAndChat() {
+  document.getElementById("tbody-mercado").innerHTML = (overviewData.marketListings || []).map((l) => `
+    <tr>
+      <td><b>${l.itemLabel}</b></td>
+      <td>${l.quantity}</td>
+      <td>${l.sellerName}</td>
+      <td>${l.totalPrice} $</td>
+      <td><button class="btn-warn" onclick="deleteListing('${l.id}')">Remover</button></td>
+    </tr>
+  `).join("") || `<tr><td colspan="5">Nenhuma oferta de jogador no mercado.</td></tr>`;
+
+  document.getElementById("tbody-chat").innerHTML = (overviewData.chatMessages || []).slice().reverse().map((m) => `
+    <tr>
+      <td><b>${m.senderName}</b></td>
+      <td>${m.text}</td>
+      <td>${m.targetUserId ? "Privado" : "Global"}</td>
+    </tr>
+  `).join("") || `<tr><td colspan="3">Sem mensagens recentes.</td></tr>`;
+}
+
+async function restartRoom(roomId) {
+  await fetch("/api/admin/room/restart", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
+    body: JSON.stringify({ roomId }),
+  });
+  showToast(`Sala ${roomId} reiniciada!`);
+  loadOverview();
+}
+
+async function sendBroadcast() {
+  const roomId = document.getElementById("room-pick").value;
+  const message = document.getElementById("broadcast-msg").value.trim();
+  if (!message) return;
+  await fetch("/api/admin/room/broadcast", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
+    body: JSON.stringify({ roomId, message }),
+  });
+  document.getElementById("broadcast-msg").value = "";
+  showToast("Aviso enviado para a sala!");
+}
+
+async function saveCountry(countryId) {
+  const roomId = document.getElementById("room-pick").value;
+  const body = {
+    roomId,
+    countryId,
+    money: document.getElementById(`c-money-${countryId}`).value,
+    food: document.getElementById(`c-food-${countryId}`).value,
+    population: document.getElementById(`c-pop-${countryId}`).value,
+    soldiers: document.getElementById(`c-sol-${countryId}`).value,
+    factories: document.getElementById(`c-fac-${countryId}`).value,
+    farms: document.getElementById(`c-farm-${countryId}`).value,
+    defenseBases: document.getElementById(`c-base-${countryId}`).value,
+    fortifications: document.getElementById(`c-fort-${countryId}`).value,
+  };
+  await fetch("/api/admin/country/update", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
+    body: JSON.stringify(body),
+  });
+  showToast("País atualizado!");
+  loadOverview();
+}
+
+async function deleteListing(listingId) {
+  const roomId = document.getElementById("room-pick").value;
+  await fetch("/api/admin/market/delete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
+    body: JSON.stringify({ roomId, listingId }),
+  });
+  showToast("Oferta removida do mercado!");
+  loadOverview();
+}
+
+if (adminToken) openPanel();
+</script>
+</body>
+</html>
