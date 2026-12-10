@@ -1,4 +1,5 @@
 const http = require("http");
+const fs = require("fs");
 const path = require("path");
 const express = require("express");
 const { Server } = require("socket.io");
@@ -65,8 +66,41 @@ app.post("/api/auth/logout", (req, res) => {
   res.json({ ok: true });
 });
 
+// ── Contador de Acessos ao Jogo (persistido em data/stats.json) ──
+const STATS_FILE = path.join(__dirname, "data", "stats.json");
+function loadStats() {
+  const today = new Date().toISOString().slice(0, 10);
+  try {
+    const dir = path.dirname(STATS_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    if (fs.existsSync(STATS_FILE)) {
+      const s = JSON.parse(fs.readFileSync(STATS_FILE, "utf8"));
+      if (s.todayDate !== today) {
+        s.todayDate = today;
+        s.todayVisits = 0;
+      }
+      return s;
+    }
+  } catch {}
+  return { totalVisits: 0, todayVisits: 0, todayDate: today };
+}
+let gameStats = loadStats();
+function recordGameAccess() {
+  const today = new Date().toISOString().slice(0, 10);
+  if (gameStats.todayDate !== today) {
+    gameStats.todayDate = today;
+    gameStats.todayVisits = 0;
+  }
+  gameStats.totalVisits += 1;
+  gameStats.todayVisits += 1;
+  try {
+    fs.writeFileSync(STATS_FILE, JSON.stringify(gameStats, null, 2), "utf8");
+  } catch {}
+}
+
 // ── Rota do Mapa Mundial SVG Pré-calculado (100% local, sem CDN) ──
 app.get("/api/world-map", (req, res) => {
+  recordGameAccess();
   const { svgCountries, biomes } = loadWorldCountries();
   res.json({ svgCountries, biomes, equipmentList: EQUIPMENT_LIST, rooms: getRoomsSummary() });
 });
@@ -126,6 +160,12 @@ app.get("/api/admin/overview", requireAdmin, (req, res) => {
   }));
 
   res.json({
+    stats: {
+      totalVisits: gameStats.totalVisits,
+      todayVisits: gameStats.todayVisits,
+      onlineNow: userSockets.size,
+      totalAccounts: listRegisteredUsers().length,
+    },
     rooms: roomSummary,
     currentRoom: {
       id: engine.roomId,
