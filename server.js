@@ -77,7 +77,7 @@ app.get("/api/rooms", (req, res) => {
 
 // ── Rotas do Painel Admin (estilo 11hr) ──
 const adminTokens = new Set();
-const ADMIN_PASS = process.env.ADMIN_PASSWORD || "admin123";
+const ADMIN_PASS = (process.env.ADMIN_PASSWORD || "admin123").trim();
 
 function requireAdmin(req, res, next) {
   const token = req.headers["x-admin-token"];
@@ -93,7 +93,7 @@ app.get("/admin", (req, res) => {
 
 app.post("/api/admin/login", (req, res) => {
   const { password } = req.body || {};
-  if (String(password || "") !== ADMIN_PASS) {
+  if (String(password || "").trim() !== ADMIN_PASS) {
     return res.status(401).json({ error: "Senha de administrador incorreta." });
   }
   const token = `adm-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
