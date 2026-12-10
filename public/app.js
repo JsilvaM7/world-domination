@@ -556,6 +556,11 @@
 
     if (gameState.matchStatus !== "finished") {
       document.getElementById("match-end-modal").classList.add("hidden");
+    } else {
+      const rstEl = document.getElementById("auto-reset-text");
+      if (rstEl) {
+        rstEl.textContent = `🔄 Reiniciando toda a sala para o próximo jogo em ${gameState.resetCountdown || 0}s...`;
+      }
     }
 
     const paths = document.querySelectorAll(".country-path");

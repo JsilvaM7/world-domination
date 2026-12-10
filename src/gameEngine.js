@@ -60,6 +60,7 @@ class GameEngine {
     this.matchRemainingSeconds = MATCH_DURATION_SECONDS;
     this.matchStatus = "waiting"; // Só começa quando alguém reivindica um país
     this.winner = null;
+    this.resetCountdown = 0;
     this.tickInterval = null;
     this.aiTickCounter = 0;
 
@@ -92,6 +93,7 @@ class GameEngine {
     this.matchRemainingSeconds = MATCH_DURATION_SECONDS;
     this.matchStatus = "waiting";
     this.winner = null;
+    this.resetCountdown = 0;
     this.aiTickCounter = 0;
 
     this.totalWorldKm2 = this.worldData.countries.reduce((acc, c) => acc + c.areaKm2, 0) || 1;
@@ -1097,6 +1099,20 @@ class GameEngine {
   }
 
   tick() {
+    if (this.matchStatus === "finished") {
+      this.resetCountdown = Math.max(0, (this.resetCountdown || 0) - 1);
+      if (this.resetCountdown <= 0) {
+        this.initMatch();
+        this.emitRoom("game:event", {
+          type: "info",
+          message: `🔄 ${this.roomName} reiniciada para o próximo jogo! Reivindique um país para começar.`,
+          timestamp: Date.now(),
+        });
+      }
+      this.emitStateToRoom();
+      return;
+    }
+
     if (this.matchStatus !== "running") return;
 
     this.matchRemainingSeconds = Math.max(0, this.matchRemainingSeconds - 1);
@@ -1320,6 +1336,7 @@ class GameEngine {
     const topPlayer = ranking[0];
     if (topPlayer && topPlayer.globalPct >= 76.91) {
       this.matchStatus = "finished";
+      this.resetCountdown = 10;
       this.winner = topPlayer;
       this.emitRoom("game:matchEnded", {
         winner: this.winner,
@@ -1330,6 +1347,7 @@ class GameEngine {
       // Se o tempo estourar sem ninguém atingir 76,91%, ganha quem tiver mais território (km²)
       const byTerritory = [...ranking].sort((a, b) => b.totalKm2 - a.totalKm2);
       this.matchStatus = "finished";
+      this.resetCountdown = 10;
       this.winner = byTerritory[0] || null;
       this.emitRoom("game:matchEnded", {
         winner: this.winner,
@@ -1459,6 +1477,7 @@ class GameEngine {
       totalWorldKm2: this.totalWorldKm2,
       matchRemainingSeconds: this.matchRemainingSeconds,
       matchStatus: this.matchStatus,
+      resetCountdown: this.resetCountdown,
       winner: this.winner,
       countries: countriesObj,
       dispatches: this.dispatches,
