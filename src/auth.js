@@ -146,10 +146,29 @@ function logoutSession(token) {
   if (token) sessions.delete(token);
 }
 
+function listRegisteredUsers() {
+  return loadUsers().map((u) => ({
+    id: u.id,
+    username: u.username,
+    dictatorTitle: u.dictatorTitle,
+    createdAt: u.createdAt,
+  }));
+}
+
+function deleteRegisteredUser(userId) {
+  const users = loadUsers();
+  const next = users.filter((u) => u.id !== userId);
+  if (next.length === users.length) return false;
+  saveUsers(next);
+  return true;
+}
+
 module.exports = {
   registerUser,
   loginUser,
   createGuestSession,
   getSession,
   logoutSession,
+  listRegisteredUsers,
+  deleteRegisteredUser,
 };

@@ -2,7 +2,7 @@ const http = require("http");
 const path = require("path");
 const express = require("express");
 const { Server } = require("socket.io");
-const { registerUser, loginUser, createGuestSession, getSession, logoutSession } = require("./src/auth");
+const { registerUser, loginUser, createGuestSession, getSession, logoutSession, listRegisteredUsers, deleteRegisteredUser } = require("./src/auth");
 const { loadWorldCountries } = require("./src/countriesData");
 const { GameEngine, EQUIPMENT_LIST } = require("./src/gameEngine");
 
@@ -135,9 +135,17 @@ app.get("/api/admin/overview", requireAdmin, (req, res) => {
     },
     countries,
     players: Array.from(engine.players.values()),
+    registeredUsers: listRegisteredUsers(),
     marketListings: engine.marketListings,
     chatMessages: engine.chatMessages.slice(-40),
   });
+});
+
+app.post("/api/admin/user/delete", requireAdmin, (req, res) => {
+  const { userId } = req.body || {};
+  if (!userId) return res.status(400).json({ error: "userId inválido." });
+  deleteRegisteredUser(userId);
+  res.json({ ok: true });
 });
 
 app.post("/api/admin/room/restart", requireAdmin, (req, res) => {

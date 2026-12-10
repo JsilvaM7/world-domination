@@ -182,7 +182,24 @@ td input:focus{outline:none;border-color:var(--accent);background:#FFFDF0}
     <!-- ABA JOGADORES -->
     <div id="tab-jogadores" style="display:none">
       <div class="sec-header">
-        <h2>Ditadores na Sala (Humanos e IA)</h2>
+        <h2>Contas Criadas (Registradas no Software)</h2>
+      </div>
+      <div class="tbl-wrap" style="margin-bottom:24px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Título do Ditador</th>
+              <th>Nome de Usuário</th>
+              <th>Criada em</th>
+              <th>Ação</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-contas"></tbody>
+        </table>
+      </div>
+
+      <div class="sec-header">
+        <h2>Ditadores Online na Sala (Humanos e IA)</h2>
       </div>
       <div class="tbl-wrap">
         <table>
@@ -351,6 +368,15 @@ function renderCountriesTable() {
 }
 
 function renderPlayersTable() {
+  document.getElementById("tbody-contas").innerHTML = (overviewData.registeredUsers || []).map((u) => `
+    <tr>
+      <td><b>${u.dictatorTitle}</b></td>
+      <td>${u.username}</td>
+      <td>${u.createdAt ? new Date(u.createdAt).toLocaleString("pt-BR") : "—"}</td>
+      <td><button class="btn-warn" onclick="deleteAccount('${u.id}')">🗑️ Remover Conta</button></td>
+    </tr>
+  `).join("") || `<tr><td colspan="4">Nenhuma conta registrada ainda (jogando como convidado).</td></tr>`;
+
   document.getElementById("tbody-jogadores").innerHTML = (overviewData.players || []).map((p) => `
     <tr>
       <td><b>${p.dictatorTitle}</b></td>
@@ -359,6 +385,17 @@ function renderPlayersTable() {
       <td>${p.online ? "🟢 Online" : "⚪ Offline"}</td>
     </tr>
   `).join("") || `<tr><td colspan="4">Nenhum jogador na sala.</td></tr>`;
+}
+
+async function deleteAccount(userId) {
+  if (!confirm("Remover esta conta registrada?")) return;
+  await fetch("/api/admin/user/delete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
+    body: JSON.stringify({ userId }),
+  });
+  showToast("Conta removida!");
+  loadOverview();
 }
 
 function renderMarketAndChat() {
