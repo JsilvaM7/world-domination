@@ -587,6 +587,9 @@
     document.getElementById("stat-score").textContent = fmt(myKm2 + myArable * 2);
 
     const claimBanner = document.getElementById("claim-banner");
+    if (myCountries > 0) {
+      document.getElementById("start-match-topup")?.classList.add("hidden");
+    }
     if (gameState.matchStatus === "waiting") {
       claimBanner.textContent = `⏳ ${gameState.roomName} aguardando: clique em um país para iniciar a partida!`;
       claimBanner.classList.remove("hidden");
@@ -744,7 +747,32 @@
     document.getElementById("spy-report-box")?.classList.add("hidden");
     updateCountryPanel();
     renderGameState();
+
+    // Se o jogador ainda não tem país e clicou em um país neutro, mostra o botão top-up "Começar a Partida" no centro da tela
+    const c = gameState?.countries[id];
+    const myOwnedCount = gameState
+      ? Object.values(gameState.countries).filter((x) => x.ownerId === currentUser.userId).length
+      : 0;
+    const topup = document.getElementById("start-match-topup");
+    if (topup && c && !c.ownerId && myOwnedCount === 0) {
+      document.getElementById("start-topup-country").textContent = c.name;
+      document.getElementById("start-topup-info").textContent =
+        `${c.biome?.name || ""} • ${fmt(c.areaKm2)} km² • ${fmt(c.arableKm2)} km² aráveis`;
+      topup.classList.remove("hidden");
+    }
   }
+
+  document.getElementById("btn-close-start-topup").addEventListener("click", () => {
+    document.getElementById("start-match-topup").classList.add("hidden");
+  });
+
+  document.getElementById("btn-start-match-topup").addEventListener("click", () => {
+    if (!selectedCountryId) return;
+    socket.emit("game:claimCountry", { countryId: selectedCountryId }, (res) => {
+      if (res?.error) alert(res.error);
+      else document.getElementById("start-match-topup").classList.add("hidden");
+    });
+  });
 
   function updateCountryPanel() {
     const c = gameState?.countries[selectedCountryId];

@@ -126,6 +126,19 @@
           🏴 Clique em qualquer país neutro no mapa para iniciar seu regime como Ditador!
         </div>
 
+        <!-- BOTÃO TOP-UP NO CENTRO DA TELA AO CLICAR EM UM PAÍS -->
+        <div id="start-match-topup" class="auth-overlay hidden" style="position:absolute; background:rgba(9,13,22,0.55); z-index:40;">
+          <div class="auth-card" style="position:relative; text-align:center; max-width:360px;">
+            <button id="btn-close-start-topup" type="button" class="icon-close" style="position:absolute; top:12px; right:12px;">✕</button>
+            <div style="font-size:32px; margin-bottom:6px;">🏴</div>
+            <h3 id="start-topup-country" style="font-size:20px; margin-bottom:6px;">País</h3>
+            <p id="start-topup-info" class="hint-text" style="font-size:12px; margin-bottom:16px;"></p>
+            <button id="btn-start-match-topup" type="button" class="btn-primary full-width" style="font-size:15px; padding:12px;">
+              🚀 Começar a Partida
+            </button>
+          </div>
+        </div>
+
         <!-- LEGENDA DE BIOMAS -->
         <div id="biome-legend" class="biome-legend"></div>
 
